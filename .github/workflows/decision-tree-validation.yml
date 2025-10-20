@@ -36,7 +36,7 @@ jobs:
             echo "Processing: $file"
             
             # Extract Mermaid code blocks
-            awk '/```mermaid/,/```/' "$file" | sed '/```/d' > "temp_diagrams/$(basename "$file" .md).mmd"
+            awk '/^```mermaid$/,/^```$/' "$file" | sed '/```/d' > "temp_diagrams/$(basename "$file" .md).mmd"
             
             # Check if diagram was extracted
             if [ -s "temp_diagrams/$(basename "$file" .md).mmd" ]; then

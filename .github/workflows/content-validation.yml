@@ -134,7 +134,7 @@ jobs:
             echo "Validating: $file"
             
             # Check for placeholder format [description]
-            if ! grep -q "\[.*\]" "$file"; then
+            if ! grep -q "\\[.*\\]" "$file"; then
               echo "⚠️  Warning: $file may be missing placeholders"
             fi
             
@@ -154,7 +154,7 @@ jobs:
             echo "Checking: $file"
             
             # Check for Mermaid syntax
-            if grep -q "```mermaid" "$file"; then
+            if grep -q '```mermaid' "$file"; then
               echo "✅ $file contains Mermaid diagram"
             else
               echo "⚠️  Warning: $file may be missing Mermaid diagram"
