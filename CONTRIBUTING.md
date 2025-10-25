@@ -129,13 +129,16 @@ When contributing new templates, ensure they:
 
 ### Template Validation Checklist
 
-- [ ] Follows consistent naming convention
+- [ ] Follows consistent naming convention (kebab-case)
 - [ ] Includes clear usage instructions
-- [ ] Provides working examples
-- [ ] References appropriate requirements
+- [ ] Provides working examples with placeholders `[description]`
+- [ ] References appropriate requirements using `_Requirements: [reference]_`
 - [ ] Tested with at least one AI agent
 - [ ] Includes metadata and tags
 - [ ] Cross-references related templates
+- [ ] Passes `make template-check` validation
+- [ ] Contains proper markdown structure with main heading
+- [ ] Includes user story format for spec templates (where applicable)
 
 ## Content Standards
 
@@ -186,20 +189,95 @@ Active contributors may be invited to become maintainers based on:
 
 ## Testing and Validation
 
+### Validation Requirements
+
+All contributions must pass our automated validation pipeline. The validation system checks for:
+
+- **Spelling and Grammar**: Technical terms must be in `.cspell.json` dictionary
+- **Markdown Formatting**: Consistent structure and syntax using markdownlint
+- **Link Validity**: All internal and external links must be accessible
+- **Template Structure**: Templates must include required sections and metadata
+- **Content Quality**: File naming conventions and cross-reference accuracy
+
 ### Local Testing
 
-Before submitting, please run these checks:
+Before submitting, please run these validation checks using our Makefile:
 
 ```bash
-# Check markdown formatting (if markdownlint is installed)
-markdownlint **/*.md
+# Setup development environment (first time only)
+make setup-dev
 
-# Validate links (if markdown-link-check is installed)
-find . -name "*.md" -exec markdown-link-check {} \;
+# Quick validation for development
+make quick-check
 
-# Spell check (if available)
-aspell check your-new-file.md
+# Comprehensive validation (recommended before PR)
+make validate
+
+# Simulate full CI/CD pipeline locally
+make ci-simulation
+
+# Individual validation steps
+make template-check      # Validate template structure
+make spell-check        # Check spelling
+make lint              # Markdown formatting
+make link-check        # Validate links
+make content-quality   # Content standards
 ```
+
+**Template Contributors**: Always run `make template-check` to ensure your templates meet structure requirements.
+
+**Documentation Contributors**: Use `make spell-check` and `make lint` to catch common issues.
+
+See [Makefile Targets Documentation](docs/makefile-targets.md) for complete command reference.
+
+### Validation Pipeline Details
+
+Our CI/CD pipeline runs the following validation steps in order:
+
+1. **Template Structure Validation**: Ensures all templates have required sections
+2. **Content Quality Checks**: Validates file naming and cross-references
+3. **Markdown Linting**: Checks formatting and syntax consistency
+4. **Spell Check**: Validates against technical dictionary
+5. **Link Validation**: Tests all markdown links for accessibility
+6. **Fallback Validation**: Provides alternative validation if primary tools fail
+
+### Common Validation Issues and Fixes
+
+**Spelling Errors**: Add technical terms to `.cspell.json` dictionary in alphabetical order
+```bash
+# Check for new terms to add
+make dictionary-maintenance
+```
+
+**Template Structure Issues**: Ensure templates include `_Requirements:` references
+```bash
+# Validate template structure
+make template-structure
+```
+
+**Link Validation Failures**: Check for broken internal/external links
+```bash
+# Test links individually
+make link-check
+```
+
+**Markdown Formatting**: Follow consistent heading hierarchy and formatting
+```bash
+# Check markdown formatting
+make lint
+```
+
+### Troubleshooting Validation Failures
+
+If validation fails in CI/CD:
+
+1. **Check the validation summary** in the GitHub Actions logs
+2. **Run the same validation locally** using `make ci-simulation`
+3. **Fix issues incrementally** using individual validation commands
+4. **Use fallback validation** if primary tools have compatibility issues
+5. **Consult the troubleshooting guide** at `docs/cicd-troubleshooting.md`
+
+For detailed troubleshooting, see our [CI/CD Troubleshooting Guide](docs/cicd-troubleshooting.md).
 
 ### Automated Validation
 
