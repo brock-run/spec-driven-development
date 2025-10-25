@@ -21,7 +21,7 @@
   - Ensure consistency with existing templates
   - _Requirements: 4.1, 4.2, 4.4_
 
-- [-] 4. Fix Decision Tree Validation Syntax
+- [x] 4. Fix Decision Tree Validation Syntax
   - Correct bash script syntax in decision tree validation
   - Fix quote escaping issues in validation scripts
   - Test Mermaid diagram detection logic
@@ -29,19 +29,19 @@
 
 ## Phase 2: Pipeline Robustness Improvements
 
-- [ ] 5. Create Package.json for Dependencies
+- [x] 5. Create Package.json for Dependencies
   - Create root-level package.json with validation tool dependencies
   - Pin specific versions for compatibility
   - Add npm caching to GitHub Actions workflows
   - _Requirements: 3.1, 3.2, 3.4_
 
-- [ ] 6. Enhance Error Reporting
+- [x] 6. Enhance Error Reporting
   - Improve validation summary to show specific file locations
   - Add actionable suggestions for common errors
   - Implement warning vs error categorization
   - _Requirements: 5.1, 5.2, 5.4_
 
-- [ ] 7. Add Fallback Validation Strategies
+- [x] 7. Add Fallback Validation Strategies
   - Implement alternative link checking if primary tool fails
   - Add graceful handling of tool compatibility issues
   - Ensure validation continues even if individual steps fail
@@ -49,22 +49,25 @@
 
 ## Phase 3: Long-term Maintenance
 
-- [ ] 8. Automated Dictionary Maintenance
+- [x] 8. Automated Dictionary Maintenance
   - Create script to suggest new technical terms for dictionary
   - Add validation to prevent duplicate entries
   - Document process for maintaining spell check dictionary
   - _Requirements: 1.3, 1.4_
 
-- [ ] 9. Template Structure Validation
+- [x] 9. Template Structure Validation
   - Create automated check for template consistency
   - Validate all templates have required sections
   - Add template linting to CI/CD pipeline
+  - Add this, and all other CLI script commands, as Makefile targets
+  - Document this, and allo ther Makefile targets in documentation. 
   - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 10. Documentation and Guidelines
+- [x] 10. Documentation and Guidelines
   - Update CONTRIBUTING.md with validation requirements
   - Create troubleshooting guide for common CI/CD issues
   - Document best practices for maintaining validation pipeline
+  - Document all Makefile targets and script commands. 
   - _Requirements: 5.1, 5.2_
 
 ## Immediate Action Items (Priority Order)
