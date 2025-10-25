@@ -490,6 +490,109 @@ This guide addresses the most frequent problems teams encounter when implementin
      run: npm audit --audit-level=moderate
    ```
 
+## CI/CD and Validation Issues
+
+### Problem: CI/CD Pipeline Fails with Validation Errors
+
+**Symptoms:**
+- GitHub Actions workflow fails on validation steps
+- Spell check, link validation, or template structure errors
+- Inconsistent failures between local and CI/CD environments
+
+**Solutions:**
+
+1. **Run CI/CD Simulation Locally**:
+   ```bash
+   # Simulate the exact CI/CD pipeline
+   make ci-simulation
+   
+   # This runs the same validation steps as GitHub Actions
+   ```
+
+2. **Fix Common Validation Issues**:
+   ```bash
+   # Update spell check dictionary
+   make dictionary-maintenance
+   
+   # Fix template structure issues
+   make template-structure
+   
+   # Validate and fix links
+   make link-check
+   ```
+
+3. **Use Fallback Validation**:
+   ```bash
+   # If primary tools fail due to compatibility
+   make fallback-validation
+   ```
+
+**Detailed Troubleshooting**: See [CI/CD Troubleshooting Guide](../docs/cicd-troubleshooting.md)
+
+### Problem: Spell Check Fails with Technical Terms
+
+**Symptoms:**
+- CI/CD fails with "Unknown word" errors for valid technical terms
+- Acronyms and product names flagged as misspelled
+- Dictionary seems incomplete
+
+**Solutions:**
+
+1. **Add Terms to Dictionary**:
+   ```bash
+   # Automatically suggest new terms
+   make dictionary-maintenance
+   
+   # Manually add terms to .cspell.json
+   # Keep alphabetical order within categories
+   ```
+
+2. **Common Technical Terms**:
+   ```json
+   {
+     "words": [
+       "SDD", "Spec-Driven", "ChatPRD", "Kiro",
+       "AI", "LLM", "GitHub", "Copilot", "Claude",
+       "API", "OAuth", "TOTP", "JWT", "WCAG",
+       "frontend", "backend", "fullstack", "DevOps"
+     ]
+   }
+   ```
+
+### Problem: Link Validation Fails Inconsistently
+
+**Symptoms:**
+- External links work locally but fail in CI/CD
+- Node.js compatibility errors with markdown-link-check
+- Timeouts on link validation
+
+**Solutions:**
+
+1. **Check Node.js Compatibility**:
+   ```bash
+   # Ensure compatible versions in package.json
+   npm install markdown-link-check@3.11.2
+   ```
+
+2. **Use Link Validation Configuration**:
+   ```json
+   // .markdown-link-check.json
+   {
+     "timeout": "10s",
+     "retryOn429": true,
+     "retryCount": 3,
+     "ignorePatterns": [
+       {"pattern": "^http://localhost"}
+     ]
+   }
+   ```
+
+3. **Implement Fallback Strategies**:
+   ```bash
+   # Use alternative link checking
+   make fallback-validation
+   ```
+
 ## Getting Help
 
 ### When to Escalate Issues
@@ -498,11 +601,15 @@ This guide addresses the most frequent problems teams encounter when implementin
 - **Requirement Conflicts**: Stakeholders disagree on specifications
 - **Tool Limitations**: AI tools consistently produce inadequate results
 - **Timeline Risks**: Spec-driven approach is taking longer than traditional methods
+- **CI/CD Pipeline Issues**: Validation failures that can't be resolved with standard troubleshooting
 
 ### Resources for Additional Support
 
 - **Community Forums**: GitHub Discussions for this repository
-- **Documentation**: Check [AI Integration Guide](ai-integration.md) for tool-specific help
+- **Documentation**: 
+  - [AI Integration Guide](ai-integration.md) for tool-specific help
+  - [CI/CD Troubleshooting Guide](../docs/cicd-troubleshooting.md) for validation issues
+  - [Makefile Targets Documentation](../docs/makefile-targets.md) for command reference
 - **Training Materials**: Review [Training Index](../training/index.md) for skill gaps
 - **Expert Consultation**: Consider bringing in SDD specialists for complex scenarios
 
