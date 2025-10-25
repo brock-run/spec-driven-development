@@ -8,12 +8,14 @@
     "check:links": "find . -name \"*.md\" -not -path \"./node_modules/*\" | head -20 | xargs -I {} markdown-link-check {} --config .markdown-link-check.json",
     "check:spelling": "cspell \"**/*.md\" --no-progress --show-context",
     "validate:templates": "./scripts/validate-templates.sh",
-    "test:all": "npm run lint:markdown && npm run check:links && npm run check:spelling"
+    "test:all": "npm run lint:markdown && npm run check:links && npm run check:spelling",
+    "validate:mermaid": "mmdc --version"
   },
   "devDependencies": {
-    "markdown-link-check": "^3.12.2",
-    "markdownlint-cli2": "^0.14.0",
-    "cspell": "^8.14.4"
+    "markdown-link-check": "3.12.2",
+    "markdownlint-cli2": "0.14.0",
+    "cspell": "8.14.4",
+    "@mermaid-js/mermaid-cli": "10.6.1"
   },
   "engines": {
     "node": ">=20.0.0"
