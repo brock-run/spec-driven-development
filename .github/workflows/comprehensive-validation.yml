@@ -199,58 +199,131 @@ jobs:
             fi
           done
 
-  report:
-    name: Generate Report
+  enhanced-report:
+    name: Enhanced Validation Report
     runs-on: ubuntu-latest
     needs: [validation, security-scan, integration-test]
     if: always()
     steps:
-      - name: Generate validation report
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Download validation artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: validation-logs
+        continue-on-error: true
+
+      - name: Generate enhanced validation report
         run: |
-          echo "# Validation Report" >> $GITHUB_STEP_SUMMARY
+          # Create enhanced validation summary
+          echo "# 🔍 Enhanced Validation Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Validation Level:** $VALIDATION_LEVEL" >> $GITHUB_STEP_SUMMARY
           echo "**Timestamp:** $(date -u)" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
-          echo "## Results Summary" >> $GITHUB_STEP_SUMMARY
+          # Results summary with enhanced categorization
+          echo "## 📊 Results Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
-          # Check validation results
+          # Track results with severity levels
+          CRITICAL_FAILURES=0
+          WARNINGS=0
+          
+          # Core validation results
           if [ "${{ needs.validation.result }}" == "success" ]; then
             echo "✅ **Core Validation:** Passed" >> $GITHUB_STEP_SUMMARY
+          elif [ "${{ needs.validation.result }}" == "failure" ]; then
+            echo "❌ **Core Validation:** Failed (Critical)" >> $GITHUB_STEP_SUMMARY
+            CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1))
           else
-            echo "❌ **Core Validation:** Failed" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ **Core Validation:** Skipped/Cancelled" >> $GITHUB_STEP_SUMMARY
+            WARNINGS=$((WARNINGS + 1))
           fi
           
+          # Security scan results
           if [ "${{ needs.security-scan.result }}" == "success" ] || [ "${{ needs.security-scan.result }}" == "skipped" ]; then
             echo "✅ **Security Scan:** Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ **Security Scan:** Failed" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ **Security Scan:** Issues Found" >> $GITHUB_STEP_SUMMARY
+            WARNINGS=$((WARNINGS + 1))
           fi
           
+          # Integration test results
           if [ "${{ needs.integration-test.result }}" == "success" ] || [ "${{ needs.integration-test.result }}" == "skipped" ]; then
             echo "✅ **Integration Test:** Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ **Integration Test:** Failed" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ **Integration Test:** Issues Found" >> $GITHUB_STEP_SUMMARY
+            WARNINGS=$((WARNINGS + 1))
           fi
           
           echo "" >> $GITHUB_STEP_SUMMARY
           
-          # Overall status
-          if [ "${{ needs.validation.result }}" == "success" ]; then
+          # Enhanced status with actionable information
+          if [ $CRITICAL_FAILURES -eq 0 ]; then
             echo "🎉 **Overall Status:** PASSED" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "All validation checks completed successfully. The content meets quality standards." >> $GITHUB_STEP_SUMMARY
+            echo "All critical validation checks completed successfully!" >> $GITHUB_STEP_SUMMARY
+            if [ $WARNINGS -gt 0 ]; then
+              echo "⚠️ Note: $WARNINGS warning(s) found - consider reviewing for quality improvements." >> $GITHUB_STEP_SUMMARY
+            fi
           else
             echo "❌ **Overall Status:** FAILED" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Some validation checks failed. Please review the errors above and make necessary corrections." >> $GITHUB_STEP_SUMMARY
+            echo "**Critical Issues Found:** $CRITICAL_FAILURES" >> $GITHUB_STEP_SUMMARY
+            echo "**Warnings:** $WARNINGS" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "🚨 **Action Required:** Critical validation failures must be resolved before merging." >> $GITHUB_STEP_SUMMARY
           fi
           
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "## Next Steps" >> $GITHUB_STEP_SUMMARY
+          
+          # Enhanced next steps with specific guidance
+          echo "## 🚀 Next Steps" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- Review any failed checks in the job logs" >> $GITHUB_STEP_SUMMARY
-          echo "- Fix identified issues and push updates" >> $GITHUB_STEP_SUMMARY
-          echo "- Re-run validation if needed" >> $GITHUB_STEP_SUMMARY
+          
+          if [ $CRITICAL_FAILURES -gt 0 ]; then
+            echo "### 🔥 Critical Actions (Required)" >> $GITHUB_STEP_SUMMARY
+            echo "1. **Review Failed Jobs**: Check the specific job logs above for detailed error messages" >> $GITHUB_STEP_SUMMARY
+            echo "2. **Fix Critical Issues**: Address all critical failures before proceeding" >> $GITHUB_STEP_SUMMARY
+            echo "3. **Verify Fixes**: Test changes locally when possible" >> $GITHUB_STEP_SUMMARY
+            echo "4. **Re-run Validation**: Push changes to trigger validation again" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          if [ $WARNINGS -gt 0 ]; then
+            echo "### ⚠️ Recommended Actions" >> $GITHUB_STEP_SUMMARY
+            echo "- Review warning messages for quality improvements" >> $GITHUB_STEP_SUMMARY
+            echo "- Consider addressing warnings to maintain high standards" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "### 🛠️ Common Fixes" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Spelling Issues**: Add technical terms to `.cspell.json` words array" >> $GITHUB_STEP_SUMMARY
+          echo "**Link Issues**: Update or remove broken links, check for temporary outages" >> $GITHUB_STEP_SUMMARY
+          echo "**Node.js Compatibility**: Update workflow to use Node.js 20+" >> $GITHUB_STEP_SUMMARY
+          echo "**Markdown Linting**: Run \`npx markdownlint-cli2 \"**/*.md\"\` locally" >> $GITHUB_STEP_SUMMARY
+          echo "**Template Issues**: Ensure templates have placeholders and requirement references" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          echo "### 📚 Resources" >> $GITHUB_STEP_SUMMARY
+          echo "- [Contributing Guidelines](CONTRIBUTING.md)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Validation Documentation](docs/)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Template Guidelines](resources/templates/)" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: enhanced-validation-report
+          path: |
+            validation-logs/
+            validation-report.json
+        if: always()

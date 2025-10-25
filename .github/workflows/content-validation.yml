@@ -87,24 +87,93 @@ jobs:
 
       - name: Check links in markdown files
         run: |
-          echo "Checking links in markdown files..."
+          echo "Running enhanced link validation..."
           
-          # Use npx to run local dependency with error handling
-          find . -name "*.md" -not -path "./node_modules/*" | head -20 | \
-          xargs -I {} npx markdown-link-check {} --config .markdown-link-check.json || {
-            echo "❌ Link check failed, but continuing with graceful handling"
-            echo "💡 Some links may be temporarily unavailable or require authentication"
-            echo "🔍 Check the logs above for specific broken links"
+          # Check Node.js version for compatibility
+          NODE_VERSION=$(node --version | sed 's/v//' | cut -d. -f1)
+          echo "📋 Node.js version: $NODE_VERSION"
+          
+          LINK_LOG="link-check-detailed.log"
+          
+          if [ "$NODE_VERSION" -lt 20 ]; then
+            echo "⚠️  Node.js version $NODE_VERSION may have compatibility issues"
+            echo "🔄 Using enhanced error handling for link validation"
             
-            # Don't fail the build for link check issues in non-critical scenarios
+            # Enhanced error handling for older Node.js versions
+            find . -name "*.md" -not -path "./node_modules/*" | head -20 | \
+            xargs -I {} sh -c 'echo "Checking: {}"; npx markdown-link-check {} --config .markdown-link-check.json 2>&1 || echo "❌ Failed to check: {}"' > "$LINK_LOG" 2>&1
+            
+            # Analyze results
+            BROKEN_LINKS=$(grep -c "✖" "$LINK_LOG" 2>/dev/null || echo "0")
+            COMPATIBILITY_ERRORS=$(grep -c "ReferenceError\|EBADENGINE" "$LINK_LOG" 2>/dev/null || echo "0")
+            
+            if [ "$COMPATIBILITY_ERRORS" -gt 0 ]; then
+              echo "🚨 Node.js compatibility issues detected"
+              echo "💡 Recommendation: Update GitHub Actions to use Node.js 20+"
+              echo ""
+              echo "🔧 Quick Fix:"
+              echo "Update .github/workflows/*.yml files:"
+              echo "  node-version: '20'  # Instead of '18'"
+              
+              # Treat as warning for compatibility issues
+              if [ "${{ github.event_name }}" == "schedule" ]; then
+                echo "⚠️  Scheduled run - treating compatibility issues as warning"
+                exit 0
+              else
+                echo "❌ Compatibility issues prevent proper link validation"
+                exit 1
+              fi
+            fi
+          else
+            # Full link validation with enhanced reporting
+            find . -name "*.md" -not -path "./node_modules/*" | head -20 | \
+            xargs -I {} npx markdown-link-check {} --config .markdown-link-check.json > "$LINK_LOG" 2>&1
+          fi
+          
+          # Analyze link validation results
+          BROKEN_LINKS=$(grep -c "✖" "$LINK_LOG" 2>/dev/null || echo "0")
+          CHECKED_FILES=$(grep -c "FILE:" "$LINK_LOG" 2>/dev/null || echo "0")
+          
+          if [ "$BROKEN_LINKS" -eq 0 ]; then
+            echo "✅ All links are valid ($CHECKED_FILES files checked)"
+          else
+            echo "❌ Found $BROKEN_LINKS broken link(s) in $CHECKED_FILES files"
+            
+            echo ""
+            echo "🔍 Broken Link Details:"
+            echo "======================"
+            grep -A1 -B1 "✖" "$LINK_LOG" | head -20
+            
+            echo ""
+            echo "💡 Link Fix Suggestions:"
+            echo "======================="
+            echo "1. **404 Errors**: Verify URLs are correct, update or remove if obsolete"
+            echo "2. **403 Errors**: Check if authentication is required or site blocks bots"
+            echo "3. **500 Errors**: Server issues - try again later or find alternatives"
+            echo "4. **Timeout**: Network issues - links may be valid but slow"
+            
+            # Categorize errors by status code
+            echo ""
+            echo "📊 Error Breakdown:"
+            grep "Status:" "$LINK_LOG" | cut -d: -f2 | sort | uniq -c | while read count status; do
+              case $status in
+                *404*) echo "  $count × 404 Not Found - URLs may be incorrect or outdated" ;;
+                *403*) echo "  $count × 403 Forbidden - Access restrictions or bot blocking" ;;
+                *500*) echo "  $count × 500 Server Error - Temporary server issues" ;;
+                *timeout*) echo "  $count × Timeout - Network or server response issues" ;;
+                *) echo "  $count × $status" ;;
+              esac
+            done
+            
+            # Don't fail for temporary issues in scheduled runs
             if [ "${{ github.event_name }}" == "schedule" ]; then
-              echo "⚠️  Scheduled run - treating as warning only"
+              echo "⚠️  Scheduled run - treating broken links as warnings"
               exit 0
             else
-              echo "❌ Pull request/push - failing build for broken links"
+              echo "❌ Broken links found - please fix before merging"
               exit 1
             fi
-          }
+          fi
 
   template-validation:
     name: Template Structure Validation
@@ -113,38 +182,30 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Validate template structure
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Make template validation script executable
+        run: chmod +x scripts/validate-template-structure.js
+
+      - name: Run comprehensive template validation
         run: |
-          echo "Validating template structure..."
-          
-          # Check base templates exist
-          required_base_templates=("spec.md" "plan.md" "tasks.md")
-          for template in "${required_base_templates[@]}"; do
-            if [ ! -f "resources/templates/base/$template" ]; then
-              echo "❌ Missing base template: $template"
-              exit 1
-            fi
-          done
-          echo "✅ Base templates found"
-          
-          # Validate template format
-          echo "Checking template format..."
-          find resources/templates -name "*.md" -exec bash -c '
-            file="$1"
-            echo "Validating: $file"
-            
-            # Check for placeholder format [description]
-            if ! grep -q "\\[.*\\]" "$file"; then
-              echo "⚠️  Warning: $file may be missing placeholders"
-            fi
-            
-            # Check for requirement references
-            if grep -q "_Requirements:" "$file"; then
-              echo "✅ $file has requirement references"
-            else
-              echo "⚠️  Warning: $file may be missing requirement references"
-            fi
-          ' _ {} \;
+          echo "🎯 Running comprehensive template structure validation..."
+          node scripts/validate-template-structure.js
+
+      - name: Upload template validation report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: template-validation-report
+          path: template-validation-report.json
+          retention-days: 7
 
       - name: Validate decision tree syntax
         run: |
@@ -335,61 +396,334 @@ jobs:
 
       - name: Run spell check
         run: |
-          echo "Running spell check..."
-          npx cspell "**/*.md" --no-progress --show-context || {
+          echo "Running enhanced spell check..."
+          
+          # Create detailed spell check log
+          SPELL_LOG="spell-check-detailed.log"
+          
+          if npx cspell "**/*.md" --no-progress --show-context --show-suggestions > "$SPELL_LOG" 2>&1; then
+            echo "✅ Spell check passed"
+          else
             echo "❌ Spell check found issues"
-            echo "💡 Add technical terms to .cspell.json words array"
+            
+            # Count and categorize errors
+            ERROR_COUNT=$(grep -c "Unknown word" "$SPELL_LOG" 2>/dev/null || echo "0")
+            echo "📊 Total spelling errors: $ERROR_COUNT"
+            
+            # Show detailed error breakdown
+            echo ""
+            echo "🔍 Detailed Error Analysis:"
+            echo "=========================="
+            
+            # Group errors by file
+            grep "Unknown word" "$SPELL_LOG" | while IFS: read -r file_line rest; do
+              file=$(echo "$file_line" | cut -d: -f1)
+              line=$(echo "$file_line" | cut -d: -f2)
+              word=$(echo "$rest" | grep -o "Unknown word ([^)]*)" | sed 's/Unknown word (\([^)]*\))/\1/')
+              echo "📄 $file:$line - Unknown word: '$word'"
+            done | head -10
+            
+            if [ "$ERROR_COUNT" -gt 10 ]; then
+              echo "... and $((ERROR_COUNT - 10)) more errors"
+            fi
+            
+            echo ""
+            echo "💡 Quick Fixes:"
+            echo "==============="
+            echo "1. Add technical terms to .cspell.json words array:"
+            echo "   - Edit .cspell.json"
+            echo "   - Add words to the 'words' array in alphabetical order"
+            echo "2. Fix actual spelling mistakes in the content"
+            echo "3. Common technical terms to add: SDD, API, GitHub, frontend, backend"
+            
+            # Show most common unknown words
+            echo ""
+            echo "🔤 Most Common Unknown Words:"
+            grep "Unknown word" "$SPELL_LOG" | grep -o "Unknown word ([^)]*)" | sort | uniq -c | sort -nr | head -5
+            
             exit 1
-          }
-          echo "✅ Spell check passed"
+          fi
 
-  validation-summary:
-    name: Validation Summary
+  fallback-validation:
+    name: Fallback Validation Pipeline
     runs-on: ubuntu-latest
     needs: [markdown-lint, link-check, template-validation, content-quality, spell-check]
     if: always()
     steps:
-      - name: Check validation results
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Make fallback scripts executable
         run: |
-          echo "## Validation Summary" >> $GITHUB_STEP_SUMMARY
+          chmod +x scripts/fallback-validation.sh
+          chmod +x scripts/validation-orchestrator.js
+
+      - name: Run fallback validation orchestrator
+        run: |
+          echo "🔄 Running validation with fallback strategies..."
+          
+          # Check if any primary validations failed
+          PRIMARY_FAILURES=0
+          
+          if [ "${{ needs.markdown-lint.result }}" != "success" ]; then
+            echo "⚠️  Primary markdown linting failed"
+            PRIMARY_FAILURES=$((PRIMARY_FAILURES + 1))
+          fi
+          
+          if [ "${{ needs.link-check.result }}" != "success" ]; then
+            echo "⚠️  Primary link validation failed"
+            PRIMARY_FAILURES=$((PRIMARY_FAILURES + 1))
+          fi
+          
+          if [ "${{ needs.template-validation.result }}" != "success" ]; then
+            echo "⚠️  Primary template validation failed"
+            PRIMARY_FAILURES=$((PRIMARY_FAILURES + 1))
+          fi
+          
+          if [ "${{ needs.spell-check.result }}" != "success" ]; then
+            echo "⚠️  Primary spell check failed"
+            PRIMARY_FAILURES=$((PRIMARY_FAILURES + 1))
+          fi
+          
+          echo "📊 Primary validation failures: $PRIMARY_FAILURES"
+          
+          if [ "$PRIMARY_FAILURES" -gt 0 ]; then
+            echo "🚨 Running comprehensive fallback validation..."
+            node scripts/validation-orchestrator.js
+          else
+            echo "✅ All primary validations passed - running verification check..."
+            node scripts/validation-orchestrator.js --dry-run
+            
+            # Still run a quick fallback check to ensure robustness
+            echo "🔍 Running fallback validation for robustness testing..."
+            ./scripts/fallback-validation.sh --check-tools
+          fi
+
+      - name: Upload fallback validation logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fallback-validation-logs
+          path: |
+            validation-logs/
+            fallback-logs/
+          retention-days: 7
+
+  enhanced-validation-summary:
+    name: Enhanced Validation Summary
+    runs-on: ubuntu-latest
+    needs: [markdown-lint, link-check, template-validation, content-quality, spell-check, fallback-validation]
+    if: always()
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Generate enhanced validation summary
+        run: |
+          echo "# 🔍 Enhanced Content Validation Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Timestamp:** $(date -u)" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Event:** ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
+          # Enhanced results tracking with fallback support
+          CRITICAL_FAILURES=0
+          WARNINGS=0
+          TOTAL_CHECKS=6
+          FALLBACK_USED=0
+          
+          echo "## 📊 Validation Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Markdown Linting (Critical)
           if [ "${{ needs.markdown-lint.result }}" == "success" ]; then
-            echo "✅ Markdown Linting: Passed" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Markdown Linting**: Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ Markdown Linting: Failed" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **Markdown Linting**: Failed (Critical)" >> $GITHUB_STEP_SUMMARY
+            CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1))
           fi
           
+          # Link Validation (Warning level for temporary issues)
           if [ "${{ needs.link-check.result }}" == "success" ]; then
-            echo "✅ Link Validation: Passed" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Link Validation**: Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ Link Validation: Failed" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ **Link Validation**: Issues Found" >> $GITHUB_STEP_SUMMARY
+            WARNINGS=$((WARNINGS + 1))
           fi
           
+          # Template Validation (Critical)
           if [ "${{ needs.template-validation.result }}" == "success" ]; then
-            echo "✅ Template Validation: Passed" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Template Validation**: Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ Template Validation: Failed" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **Template Validation**: Failed (Critical)" >> $GITHUB_STEP_SUMMARY
+            CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1))
           fi
           
+          # Content Quality (Warning level)
           if [ "${{ needs.content-quality.result }}" == "success" ]; then
-            echo "✅ Content Quality: Passed" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Content Quality**: Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ Content Quality: Failed" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ **Content Quality**: Issues Found" >> $GITHUB_STEP_SUMMARY
+            WARNINGS=$((WARNINGS + 1))
           fi
           
+          # Spell Check (Critical)
           if [ "${{ needs.spell-check.result }}" == "success" ]; then
-            echo "✅ Spell Check: Passed" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Spell Check**: Passed" >> $GITHUB_STEP_SUMMARY
           else
-            echo "❌ Spell Check: Failed" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **Spell Check**: Failed (Critical)" >> $GITHUB_STEP_SUMMARY
+            CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1))
           fi
           
-          # Fail if any critical checks failed
-          if [ "${{ needs.markdown-lint.result }}" != "success" ] || [ "${{ needs.template-validation.result }}" != "success" ]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "❌ **Critical validation checks failed. Please fix the issues above.**" >> $GITHUB_STEP_SUMMARY
-            exit 1
+          # Fallback Validation Pipeline
+          if [ "${{ needs.fallback-validation.result }}" == "success" ]; then
+            echo "✅ **Fallback Validation**: Passed" >> $GITHUB_STEP_SUMMARY
+          elif [ "${{ needs.fallback-validation.result }}" == "failure" ]; then
+            echo "❌ **Fallback Validation**: Failed" >> $GITHUB_STEP_SUMMARY
+            CRITICAL_FAILURES=$((CRITICAL_FAILURES + 1))
+          else
+            echo "⚠️ **Fallback Validation**: Issues Found" >> $GITHUB_STEP_SUMMARY
+            WARNINGS=$((WARNINGS + 1))
+          fi
+          
+          # Check if fallback strategies were used
+          if [ "$CRITICAL_FAILURES" -gt 0 ] || [ "$WARNINGS" -gt 0 ]; then
+            FALLBACK_USED=1
           fi
           
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "🎉 **All validation checks completed successfully!**" >> $GITHUB_STEP_SUMMARY
+          
+          # Enhanced status summary with fallback tracking
+          PASSED_CHECKS=$((TOTAL_CHECKS - CRITICAL_FAILURES - WARNINGS))
+          
+          echo "## 📈 Summary Statistics" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Passed**: $PASSED_CHECKS/$TOTAL_CHECKS checks" >> $GITHUB_STEP_SUMMARY
+          echo "- **Critical Failures**: $CRITICAL_FAILURES" >> $GITHUB_STEP_SUMMARY
+          echo "- **Warnings**: $WARNINGS" >> $GITHUB_STEP_SUMMARY
+          if [ "$FALLBACK_USED" -eq 1 ]; then
+            echo "- **Fallback Strategies**: Used (see fallback validation results)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- **Fallback Strategies**: Not needed" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Overall status with enhanced messaging
+          if [ $CRITICAL_FAILURES -eq 0 ]; then
+            echo "🎉 **Overall Status: PASSED**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            if [ $WARNINGS -eq 0 ]; then
+              echo "🌟 **Perfect Score!** All validation checks passed without any issues." >> $GITHUB_STEP_SUMMARY
+            else
+              echo "✨ **Good Job!** All critical checks passed. $WARNINGS warning(s) found for quality improvements." >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "❌ **Overall Status: FAILED**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "🚨 **$CRITICAL_FAILURES critical issue(s) must be resolved before merging.**" >> $GITHUB_STEP_SUMMARY
+            if [ $WARNINGS -gt 0 ]; then
+              echo "⚠️ Additionally, $WARNINGS warning(s) were found." >> $GITHUB_STEP_SUMMARY
+            fi
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Enhanced actionable guidance
+          echo "## 🛠️ Action Items" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ $CRITICAL_FAILURES -gt 0 ]; then
+            echo "### 🔥 Critical Actions Required" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            
+            if [ "${{ needs.markdown-lint.result }}" != "success" ]; then
+              echo "**Markdown Linting Issues:**" >> $GITHUB_STEP_SUMMARY
+              echo "- Run \`npx markdownlint-cli2 \"**/*.md\"\` locally to see specific issues" >> $GITHUB_STEP_SUMMARY
+              echo "- Common fixes: Add spaces after #, fix line lengths, consistent list formatting" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            if [ "${{ needs.template-validation.result }}" != "success" ]; then
+              echo "**Template Structure Issues:**" >> $GITHUB_STEP_SUMMARY
+              echo "- Ensure all templates have placeholder text in brackets: \`[description]\`" >> $GITHUB_STEP_SUMMARY
+              echo "- Add requirement references: \`_Requirements: [reference]_\`" >> $GITHUB_STEP_SUMMARY
+              echo "- Check that base templates (spec.md, plan.md, tasks.md) exist" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            if [ "${{ needs.spell-check.result }}" != "success" ]; then
+              echo "**Spelling Issues:**" >> $GITHUB_STEP_SUMMARY
+              echo "- Add technical terms to \`.cspell.json\` words array" >> $GITHUB_STEP_SUMMARY
+              echo "- Fix actual spelling mistakes in content" >> $GITHUB_STEP_SUMMARY
+              echo "- Common technical terms: SDD, API, GitHub, frontend, backend, DevOps" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+          fi
+          
+          if [ $WARNINGS -gt 0 ]; then
+            echo "### ⚠️ Recommended Improvements" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            
+            if [ "${{ needs.link-check.result }}" != "success" ]; then
+              echo "**Link Validation:**" >> $GITHUB_STEP_SUMMARY
+              echo "- Check broken links and update/remove as needed" >> $GITHUB_STEP_SUMMARY
+              echo "- Some failures may be temporary (rate limiting, server issues)" >> $GITHUB_STEP_SUMMARY
+              echo "- Consider using alternative links for frequently failing URLs" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            if [ "${{ needs.content-quality.result }}" != "success" ]; then
+              echo "**Content Quality:**" >> $GITHUB_STEP_SUMMARY
+              echo "- Use kebab-case for file names (lowercase with hyphens)" >> $GITHUB_STEP_SUMMARY
+              echo "- Ensure consistent terminology throughout documentation" >> $GITHUB_STEP_SUMMARY
+              echo "- Verify internal cross-references are valid" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+            
+            if [ "$FALLBACK_USED" -eq 1 ]; then
+              echo "**Fallback Strategies:**" >> $GITHUB_STEP_SUMMARY
+              echo "- Some validation steps used fallback methods due to tool compatibility issues" >> $GITHUB_STEP_SUMMARY
+              echo "- Consider updating Node.js version or tool dependencies for optimal validation" >> $GITHUB_STEP_SUMMARY
+              echo "- Review fallback validation logs for detailed analysis" >> $GITHUB_STEP_SUMMARY
+              echo "- Fallback results may be less comprehensive than primary validation" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+            fi
+          fi
+          
+          echo "### 📚 Resources" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Contributing Guide**: [CONTRIBUTING.md](CONTRIBUTING.md)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Style Guide**: [.markdownlint.json](.markdownlint.json)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Spell Check Config**: [.cspell.json](.cspell.json)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Template Examples**: [resources/templates/](resources/templates/)" >> $GITHUB_STEP_SUMMARY
+          
+          # Set exit code based on critical failures only
+          if [ $CRITICAL_FAILURES -gt 0 ]; then
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "---" >> $GITHUB_STEP_SUMMARY
+            echo "❌ **Build Status**: FAILED due to $CRITICAL_FAILURES critical issue(s)" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          else
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "---" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Build Status**: PASSED" >> $GITHUB_STEP_SUMMARY
+            if [ $WARNINGS -gt 0 ]; then
+              echo "⚠️ Note: $WARNINGS warning(s) found - consider addressing for optimal quality" >> $GITHUB_STEP_SUMMARY
+            fi
+            exit 0
+          fi

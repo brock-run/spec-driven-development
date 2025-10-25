@@ -1,0 +1,143 @@
+{
+  "errorCategories": {
+    "spelling": {
+      "severity": "error",
+      "emoji": "📝",
+      "description": "Spelling and dictionary issues",
+      "commonFixes": [
+        "Add technical terms to .cspell.json words array",
+        "Fix actual spelling mistakes in content",
+        "Use consistent terminology throughout documentation"
+      ]
+    },
+    "links": {
+      "severity": "warning",
+      "emoji": "🔗",
+      "description": "Link validation issues",
+      "commonFixes": [
+        "Update or remove broken links",
+        "Check for temporary server issues",
+        "Verify URLs are accessible and correct"
+      ]
+    },
+    "compatibility": {
+      "severity": "error",
+      "emoji": "⚙️",
+      "description": "Tool and version compatibility issues",
+      "commonFixes": [
+        "Update Node.js version in GitHub Actions",
+        "Use compatible tool versions",
+        "Check dependency requirements"
+      ]
+    },
+    "markdown": {
+      "severity": "warning",
+      "emoji": "📄",
+      "description": "Markdown formatting and style issues",
+      "commonFixes": [
+        "Add spaces after # in headings",
+        "Use consistent list formatting",
+        "Fix line length issues",
+        "Add blank lines around headings"
+      ]
+    },
+    "templates": {
+      "severity": "error",
+      "emoji": "📋",
+      "description": "Template structure and consistency issues",
+      "commonFixes": [
+        "Add placeholder text in brackets [description]",
+        "Include requirement references _Requirements: [ref]_",
+        "Ensure all base templates exist"
+      ]
+    },
+    "naming": {
+      "severity": "warning",
+      "emoji": "📁",
+      "description": "File and directory naming convention issues",
+      "commonFixes": [
+        "Use kebab-case for file names",
+        "Use lowercase with hyphens",
+        "Avoid special characters in names"
+      ]
+    }
+  },
+  "severityLevels": {
+    "error": {
+      "emoji": "❌",
+      "description": "Critical issues that must be fixed",
+      "blocksMerge": true
+    },
+    "warning": {
+      "emoji": "⚠️",
+      "description": "Issues that should be addressed for quality",
+      "blocksMerge": false
+    },
+    "info": {
+      "emoji": "ℹ️",
+      "description": "Informational messages",
+      "blocksMerge": false
+    }
+  },
+  "validationSteps": {
+    "spell-check": {
+      "displayName": "Spell Check",
+      "category": "spelling",
+      "critical": true,
+      "description": "Validates spelling and technical terminology"
+    },
+    "link-check": {
+      "displayName": "Link Validation",
+      "category": "links",
+      "critical": false,
+      "description": "Checks for broken or inaccessible links"
+    },
+    "markdown-lint": {
+      "displayName": "Markdown Linting",
+      "category": "markdown",
+      "critical": true,
+      "description": "Validates markdown formatting and style"
+    },
+    "template-validation": {
+      "displayName": "Template Validation",
+      "category": "templates",
+      "critical": true,
+      "description": "Ensures template structure and consistency"
+    },
+    "content-quality": {
+      "displayName": "Content Quality",
+      "category": "naming",
+      "critical": false,
+      "description": "Checks naming conventions and content quality"
+    }
+  },
+  "quickFixes": {
+    "spelling": {
+      "addToDictionary": "Add '{word}' to .cspell.json words array",
+      "fixSpelling": "Correct spelling of '{word}' in {file}:{line}"
+    },
+    "links": {
+      "updateUrl": "Update URL in {file}:{line}",
+      "removeLink": "Remove broken link from {file}:{line}",
+      "checkTemporary": "Verify if link failure is temporary"
+    },
+    "markdown": {
+      "addSpaceAfterHash": "Add space after # in heading",
+      "fixListFormatting": "Use consistent list marker style",
+      "addBlankLines": "Add blank lines around headings"
+    },
+    "templates": {
+      "addPlaceholders": "Add placeholder text in brackets [description]",
+      "addRequirements": "Add _Requirements: [reference]_ section",
+      "createTemplate": "Create missing template file"
+    }
+  },
+  "reportingOptions": {
+    "maxErrorsShown": 10,
+    "maxWarningsShown": 5,
+    "includeQuickFixes": true,
+    "includeFileLocations": true,
+    "groupByFile": true,
+    "showCategorySummary": true
+  }
+}

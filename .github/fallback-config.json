@@ -1,0 +1,134 @@
+{
+  "fallbackStrategies": {
+    "spell-check": {
+      "primary": {
+        "tool": "cspell",
+        "command": "npx cspell \"**/*.md\" --no-progress --show-context --show-suggestions",
+        "timeout": 180000,
+        "requirements": ["node>=18", "npx"]
+      },
+      "fallback": {
+        "method": "basic-word-validation",
+        "description": "Basic spell check using common technical term validation",
+        "severity": "warning",
+        "limitations": [
+          "Only checks for common misspellings",
+          "Does not validate against full dictionary",
+          "May miss domain-specific terminology"
+        ]
+      }
+    },
+    "link-validation": {
+      "primary": {
+        "tool": "markdown-link-check",
+        "command": "npx markdown-link-check",
+        "timeout": 300000,
+        "requirements": ["node>=18", "npx"]
+      },
+      "fallback": {
+        "method": "curl-validation",
+        "description": "Basic URL validation using curl with timeout",
+        "severity": "warning",
+        "limitations": [
+          "Limited to HTTP/HTTPS URLs only",
+          "May not handle complex authentication",
+          "Reduced concurrent checking capability",
+          "Limited to first 10 files and 5 URLs per file"
+        ]
+      }
+    },
+    "markdown-lint": {
+      "primary": {
+        "tool": "markdownlint-cli2",
+        "command": "npx markdownlint-cli2 \"**/*.md\" \"#node_modules\"",
+        "timeout": 120000,
+        "requirements": ["node>=18", "npx"]
+      },
+      "fallback": {
+        "method": "basic-format-check",
+        "description": "Basic markdown format validation for common issues",
+        "severity": "warning",
+        "limitations": [
+          "Only checks basic formatting rules",
+          "Does not validate against full markdownlint ruleset",
+          "May miss advanced style issues"
+        ]
+      }
+    },
+    "template-validation": {
+      "primary": {
+        "tool": "template-structure-check",
+        "command": "bash template validation script",
+        "timeout": 60000,
+        "requirements": ["bash"]
+      },
+      "fallback": {
+        "method": "basic-template-check",
+        "description": "Same as primary - template validation is always basic",
+        "severity": "error",
+        "limitations": []
+      }
+    }
+  },
+  "compatibilityRequirements": {
+    "node": {
+      "minimum": "18.0.0",
+      "recommended": "20.0.0",
+      "checkCommand": "node --version"
+    },
+    "npm": {
+      "minimum": "6.0.0",
+      "recommended": "9.0.0",
+      "checkCommand": "npm --version"
+    },
+    "npx": {
+      "minimum": "6.0.0",
+      "recommended": "9.0.0",
+      "checkCommand": "npx --version"
+    }
+  },
+  "errorHandling": {
+    "continueOnFailure": true,
+    "treatFallbackAsWarning": true,
+    "maxRetries": 2,
+    "retryDelay": 5000,
+    "timeoutGracePeriod": 10000
+  },
+  "reporting": {
+    "includeCompatibilityInfo": true,
+    "includeFallbackDetails": true,
+    "includePerformanceMetrics": true,
+    "logLevel": "info",
+    "outputFormats": ["console", "github-actions", "json"]
+  },
+  "quickFixes": {
+    "nodeCompatibility": {
+      "description": "Update Node.js version in GitHub Actions workflow",
+      "action": "Change node-version to '20' in .github/workflows/*.yml files",
+      "example": "node-version: '20'  # Instead of older versions"
+    },
+    "missingDependencies": {
+      "description": "Install missing npm dependencies",
+      "action": "Run 'npm install' or ensure package.json exists with required dependencies",
+      "example": "npm ci  # Install dependencies from package-lock.json"
+    },
+    "toolNotFound": {
+      "description": "Install missing validation tools",
+      "action": "Add tools to package.json devDependencies or install globally",
+      "example": "npm install --save-dev markdownlint-cli2 cspell markdown-link-check"
+    }
+  },
+  "performanceOptimizations": {
+    "parallelValidation": false,
+    "fileLimit": {
+      "markdownFiles": 50,
+      "urlsPerFile": 10,
+      "templateFiles": 20
+    },
+    "caching": {
+      "enabled": true,
+      "duration": "1 hour",
+      "keys": ["node_modules", "validation-cache"]
+    }
+  }
+}

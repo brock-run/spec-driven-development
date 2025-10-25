@@ -19,10 +19,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Install Mermaid CLI
-        run: npm install -g @mermaid-js/mermaid-cli
+        run: npx @mermaid-js/mermaid-cli --version || npm install -g @mermaid-js/mermaid-cli@10.6.1
 
       - name: Extract and validate Mermaid diagrams
         run: |
@@ -43,7 +47,7 @@ jobs:
               echo "Validating Mermaid syntax for: $file"
               
               # Validate syntax by trying to generate SVG
-              if mmdc -i "temp_diagrams/$(basename "$file" .md).mmd" -o "temp_diagrams/$(basename "$file" .md).svg" --quiet; then
+              if npx mmdc -i "temp_diagrams/$(basename "$file" .md).mmd" -o "temp_diagrams/$(basename "$file" .md).svg" --quiet; then
                 echo "✅ Valid Mermaid syntax in $file"
               else
                 echo "❌ Invalid Mermaid syntax in $file"
